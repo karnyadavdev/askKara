@@ -252,6 +252,54 @@ class YadaClient:
 
         return await self._scrape_import(url)
 
+    async def scrape_many(self, urls: list[str]) -> list[dict]:
+        if not urls:
+            return []
+        if self._settings.yada_mode == "http":
+            try:
+                return await self._scrape_bulk(urls)
+            except Exception:
+                pass
+        semaphore = asyncio.Semaphore(8)
+
+        async def guarded(single_url: str) -> dict:
+            async with semaphore:
+                return await self.scrape(single_url)
+
+        return list(await asyncio.gather(*(guarded(url) for url in urls)))
+
+    async def _scrape_bulk(self, urls: list[str]) -> list[dict]:
+        base = self._settings.yada_api_url.rstrip("/")
+        headers = {}
+        if self._settings.yada_api_key:
+            headers["X-API-Key"] = self._settings.yada_api_key
+        timeout_s = max(1.0, min(float(self._settings.scrape_timeout), 600.0))
+        payload = {
+            "urls": urls,
+            "mode": "auto",
+            "max_concurrency": 8,
+            "same_domain_fanout": 5,
+            "allow_layer5": False,
+            "allow_browser": False,
+            "timeout_seconds": timeout_s,
+        }
+        async with httpx.AsyncClient(timeout=timeout_s + 30.0) as client:
+            resp = await client.post(f"{base}/scrape/bulk", json=payload, headers=headers)
+        if resp.status_code >= 400:
+            raise RuntimeError(f"YADA bulk HTTP {resp.status_code}")
+        data = resp.json()
+        items = data.get("results")
+        if not isinstance(items, list) or len(items) != len(urls):
+            raise RuntimeError("YADA bulk response did not match request")
+        results = []
+        for url, item in zip(urls, items):
+            if not isinstance(item, dict):
+                results.append(self._failure(url, "YADA bulk returned no result"))
+                continue
+            title, text = extract_payload(item, base_url=url)
+            results.append(self._build_result(url, item, title, text))
+        return results
+
     async def _scrape_import(self, url: str) -> dict:
         engine = self._load_engine()
         if engine is None:
@@ -291,16 +339,21 @@ class YadaClient:
 
     def _build_result(self, url: str, data: dict, title: str, text: str) -> dict:
         text = trim_head_tail(text, 100_000)
-        ok = bool(data.get("success")) and bool(text.strip())
+        ok = bool(data.get("success")) and bool(data.get("usable", True)) and bool(text.strip())
         if not ok and data.get("success"):
+            zero_text = not text.strip()
             return {
                 "ok": False,
                 "title": title or url,
                 "url": url,
                 "text": "",
                 "layer": data.get("layer_used") or "none",
-                "error": "no text content extracted from page",
-                "reason": "YADA returned success but page yielded 0 characters of text",
+                "error": "no text content extracted from page" if zero_text else "YADA returned an unusable result",
+                "reason": (
+                    "YADA returned success but page yielded 0 characters of text"
+                    if zero_text
+                    else (yada_reason(data) or "YADA returned success but flagged the result unusable")
+                ),
             }
         return {
             "ok": ok,

@@ -31,6 +31,9 @@ async def test_scrape_many_reports_no_usable_pages():
         async def scrape(self, url):
             return {"ok": False, "title": url, "url": url, "text": "", "layer": "none", "error": "blocked"}
 
+        async def scrape_many(self, urls):
+            return [await self.scrape(url) for url in urls]
+
     name, response = await ToolRunner(DeadYada()).execute("yada_scrape_many", {"urls": ["https://a.dev", "https://b.dev"]})
     assert response["ok"] is False
     assert response["error"] == "No usable pages were scraped"
@@ -98,6 +101,9 @@ class LongYada:
     async def scrape(self, url):
         return {"ok": True, "title": "t", "url": url, "text": self.text, "layer": "fake", "error": ""}
 
+    async def scrape_many(self, urls):
+        return [await self.scrape(url) for url in urls]
+
 
 async def test_scrape_trims_to_ten_k_by_default():
     _, response = await ToolRunner(LongYada()).execute("yada_scrape", {"url": "https://a.dev"})
@@ -139,6 +145,9 @@ async def test_scrape_many_delivers_every_scrape_to_the_model():
                 "error": "",
                 "reason": "" if good else "metadata too thin",
             }
+
+        async def scrape_many(self, urls):
+            return [await self.scrape(url) for url in urls]
 
     _, response = await ToolRunner(MixedYada()).execute(
         "yada_scrape_many", {"urls": ["https://good.dev", "https://thin.dev"]}

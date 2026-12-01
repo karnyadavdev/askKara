@@ -1,5 +1,4 @@
 import ast
-import asyncio
 import json
 import re
 from urllib.parse import urlparse
@@ -266,13 +265,7 @@ class ToolRunner:
             return {"ok": False, "error": "No valid URLs", "results": []}
 
         limit = min(self._max_sources, self._batch_cap)
-        sem = asyncio.Semaphore(3)
-
-        async def guarded(single_url: str):
-            async with sem:
-                return await self._yada.scrape(single_url)
-
-        scraped = await asyncio.gather(*(guarded(url) for url in urls[:limit]))
+        scraped = await self._yada.scrape_many(urls[:limit])
         results = [
             {
                 "ok": item["ok"],

@@ -45,5 +45,8 @@ class FakeYada:
             "error": "",
         }
 
+    async def scrape_many(self, urls):
+        return [await self.scrape(url) for url in urls]
+
 
 __all__ = ["ChatReply", "FakeProvider", "FakeStreamProvider", "FakeYada", "LLMError", "ToolCall"]
