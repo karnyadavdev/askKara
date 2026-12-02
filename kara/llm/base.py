@@ -15,6 +15,7 @@ class ToolCall:
     id: str
     name: str
     arguments: dict = field(default_factory=dict)
+    thought_signature: str | None = None
 
 
 @dataclass

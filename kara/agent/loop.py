@@ -73,8 +73,9 @@ async def run_agent(
     summarize: bool = False,
     history: list[dict] | None = None,
     reasoning_effort: str = "low",
+    deep: bool = False,
 ) -> dict:
-    system = build_system_prompt(max_sources=max_sources)
+    system = build_system_prompt(max_sources=max_sources, deep=deep)
     messages: list[dict] = [{"role": "system", "content": system}]
     if history:
         messages.extend(history)
@@ -160,7 +161,13 @@ async def run_agent(
                 "role": "assistant",
                 "content": reply.content,
                 "tool_calls": [
-                    {"id": call.id, "name": call.name, "arguments": call.arguments} for call in reply.tool_calls
+                    {
+                        "id": call.id,
+                        "name": call.name,
+                        "arguments": call.arguments,
+                        **({"thought_signature": call.thought_signature} if call.thought_signature else {}),
+                    }
+                    for call in reply.tool_calls
                 ],
             }
         )

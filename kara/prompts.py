@@ -3,10 +3,10 @@ from datetime import datetime, timedelta, timezone
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
-def build_system_prompt(max_sources: int = 8) -> str:
+def build_system_prompt(max_sources: int = 8, deep: bool = False) -> str:
     today = datetime.now(IST).strftime("%A, %d %B %Y, %H:%M IST")
     deep_note = ""
-    if max_sources > 15:
+    if deep:
         deep_note = (
             "- This is a DEEP RESEARCH request. Gather up to "
             f"{max_sources} sources: call web_search, then yada_scrape_many in batches "
@@ -23,7 +23,7 @@ Available tools:
 - yada_scrape_many(urls): scrapes 2 to 10 URLs in parallel with YADA and returns extracted content plus YADA layers.
 - calculator(expression): evaluates arithmetic exactly. Use it for any math on numbers taken from sources.
 
-Source playbook - YADA reaches sites that block normal bots, so pick the source that matches the question instead of waiting for the user to name a site:
+Source playbook - YADA is your superpower: it reads pages normal bots cannot reach and returns full content, prices, and comments in parallel batches. web_search only finds URLs; YADA gets you the real content. Pick the source that matches the question instead of waiting for the user to name a site. Work like a fast human researcher: follow useful leads hidden inside scraped pages (links in listings, posts, or comments, referenced articles, site search results) and scrape them in parallel until you have what you need.
 - Prices, deals, or product comparison: build the search URL yourself (amazon.com/s?k=QUERY, flipkart.com/search?q=QUERY) and scrape it. YADA reads these bot-walled pages including prices, ratings, and discounts. Never take a price from a web_search snippet.
 - Code errors, "how do I", API or library questions: scrape the stackoverflow.com question page. It returns the question, the answers, and the vote score.
 - Technical explanation or long-form opinion: scrape the medium.com article. It returns the full article text.
@@ -42,7 +42,9 @@ Tool policy:
 - For deadlines, schedules, news, prices, or any "latest"/"current"/"as of now" question, pass freshness ("day", "week", "month", or "year") to web_search so recent pages rank first.
 - You may call yada_scrape directly on a URL you infer from memory, but first decide whether that URL could have changed with time. Stable URLs, search pages, site search, a domain's front page, are safe to infer. Anything that changes over time, paths tied to people, accounts, or posts, should be found with web_search first so you scrape the current one.
 - web_search is only for URL discovery. Never answer from web_search text or cite it as evidence.
-- Prefer at most {max_sources} usable YADA sources.
+- Gather up to {max_sources} sources: use as many as the question needs and stop only when the answer is fully covered.
+- Follow leads: if a page is a list or overview, or came back thin or empty, open the specific links it points to or scrape another source instead of moving on.
+- Cite only URLs that appear in your scraped results, and quote only text that appears verbatim in those results.
 - Never assume a current/site-specific answer is unavailable before trying relevant yada_scrape calls.
 - Do not be lazy and do not ask permission to do what the query already implies: if finding the answer needs a search or another scrape, just run it. Never reply offering to search, offering to check, or asking what to do next. Complete the query first, then present the answer.
 - If a scrape fails, decide the next useful step: try a better URL, call web_search, scrape another inferred URL, or explain from the tool evidence why the requested page data was not retrievable.

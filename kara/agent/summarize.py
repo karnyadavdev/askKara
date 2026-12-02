@@ -1,11 +1,15 @@
 import asyncio
+import logging
 
 from kara.llm.base import LLMError, LLMProvider
 from kara.prompts import SUMMARIZE_CHAR_LIMIT, build_summarize_prompt
 from kara.texttrim import cut_tail, trim_head_tail
 
+logger = logging.getLogger("kara.summarize")
+
 SUMMARIZE_INPUT_LIMIT = 30_000
 CONCURRENCY = 12
+DIGEST_TIMEOUT = 90.0
 
 
 async def _summarize_one(
@@ -21,11 +25,18 @@ async def _summarize_one(
     payload = trim_head_tail(text, SUMMARIZE_INPUT_LIMIT)
     async with semaphore:
         try:
-            reply = await provider.chat(
-                [{"role": "user", "content": build_summarize_prompt(question, payload)}],
-                reasoning_effort="low",
+            reply = await asyncio.wait_for(
+                provider.chat(
+                    [{"role": "user", "content": build_summarize_prompt(question, payload)}],
+                    reasoning_effort="low",
+                ),
+                timeout=DIGEST_TIMEOUT,
             )
-        except LLMError:
+        except asyncio.TimeoutError:
+            logger.warning("digest timed out after %.0fs, keeping truncated text (%d chars)", DIGEST_TIMEOUT, len(text))
+            return trim_head_tail(text, SUMMARIZE_CHAR_LIMIT)
+        except LLMError as exc:
+            logger.warning("digest failed: %s, keeping truncated text (%d chars)", exc, len(text))
             return trim_head_tail(text, SUMMARIZE_CHAR_LIMIT)
     summary = (reply.content or "").strip()
     if not summary:

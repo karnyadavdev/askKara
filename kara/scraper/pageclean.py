@@ -135,6 +135,7 @@ BLOCK_TAGS = (
 JUNK_TEXT_LIMIT = 400
 NAV_LINK_LIMIT = 12
 EXTRAS_LIMIT = 1500
+LINKS_LIMIT = 40
 CORE_TEXT_SHARE = 0.4
 CORE_TEXT_MIN = 200
 CORE_TAGS = ("html", "body", "main", "article")
@@ -232,6 +233,7 @@ def _decide(tag: Tag, total_chars: int, core_ids: set[int]) -> str | None:
     if tag.name in PROTECTED_TAGS:
         return None
     action: str | None = None
+    comment_match = False
     if tag.name == "nav":
         action = "move"
     elif tag.name in MOVE_TAGS:
@@ -243,6 +245,9 @@ def _decide(tag: Tag, total_chars: int, core_ids: set[int]) -> str | None:
                 break
             if _matches(name, MOVE_SUBSTRING, MOVE_WORDS):
                 action = "move"
+                words = _words(name.casefold())
+                if "comment" in words or "comments" in words:
+                    comment_match = True
                 break
     if action is None and _is_junk_cta(tag):
         action = "move"
@@ -259,6 +264,8 @@ def _decide(tag: Tag, total_chars: int, core_ids: set[int]) -> str | None:
         if span >= JUNK_TEXT_LIMIT:
             return "move"
         return "delete"
+    if comment_match and span >= CORE_TEXT_MIN:
+        return None
     if span >= CORE_TEXT_MIN and span > total_chars * CORE_TEXT_SHARE:
         return None
     return "move"
@@ -343,7 +350,7 @@ def _render_nav(nav: Tag, base_url: str | None, limit: int = NAV_LINK_LIMIT) -> 
             continue
         lines.append(label)
     if not lines and not skipped:
-        return _render(nav), 0
+        return _render(nav, base_url), 0
     used = len(lines)
     if skipped:
         lines.append(f"[+{skipped} nav links omitted]")
@@ -361,7 +368,7 @@ def _cap_extras(text: str) -> str:
     return window[:cut].rstrip() + f"\n[+{omitted} chars omitted]"
 
 
-def _render(root: Tag) -> str:
+def _render(root: Tag, base_url: str | None = None) -> str:
     if root is None:
         return ""
     placeholders: dict[str, str] = {}
@@ -370,6 +377,20 @@ def _render(root: Tag) -> str:
         key = _SENTINEL.format(len(placeholders))
         placeholders[key] = text
         return key
+
+    links: list[str] = []
+    seen_links: set[str] = set()
+    for anchor in root.find_all("a"):
+        href = _resolve_href(anchor.get("href"), base_url)
+        if not href or not href.lower().startswith(("http://", "https://")):
+            continue
+        if href in seen_links:
+            continue
+        seen_links.add(href)
+        label = _collapse(anchor.get_text(" ", strip=True))
+        links.append(f"- {label} ({href})" if label else f"- {href}")
+        if len(links) >= LINKS_LIMIT:
+            break
 
     for table in reversed(list(root.find_all("table"))):
         if table.parent is None:
@@ -383,8 +404,15 @@ def _render(root: Tag) -> str:
 
     for image in list(root.find_all("img")):
         alt = _collapse(image.get("alt") or "")
-        if alt:
+        src = _resolve_href(image.get("src") or image.get("data-src"), base_url)
+        if not src.lower().startswith(("http://", "https://")):
+            src = ""
+        if alt and src:
+            image.replace_with(store(f"[image: {alt} -> {src}]"))
+        elif alt:
             image.replace_with(store(f"[image: {alt}]"))
+        elif src:
+            image.replace_with(store(f"[image: {src}]"))
         else:
             image.decompose()
 
@@ -400,6 +428,8 @@ def _render(root: Tag) -> str:
     text = _BLANK_RE.sub("\n\n", "\n".join(lines)).strip()
     for key, value in reversed(list(placeholders.items())):
         text = text.replace(key, value)
+    if links:
+        text = text + "\n[links]\n" + "\n".join(links)
     return text.strip()
 
 
@@ -441,7 +471,7 @@ def page_to_text(html: str, base_url: str | None = None) -> str:
             deleted.add(id(tag))
             moved.append(tag.extract())
 
-    parts = [rendered_first, _render(soup.body or soup)]
+    parts = [rendered_first, _render(soup.body or soup, base_url)]
     extras: list[str] = []
     nav_left = NAV_LINK_LIMIT
     for tag in moved:
@@ -449,7 +479,7 @@ def page_to_text(html: str, base_url: str | None = None) -> str:
             block, used = _render_nav(tag, base_url, nav_left)
             nav_left -= used
         else:
-            block = _render(tag)
+            block = _render(tag, base_url)
         if block:
             extras.append(block)
     if extras:
