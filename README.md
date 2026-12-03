@@ -95,5 +95,5 @@ YADA then runs at http://127.0.0.1:8000.
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy (async), Alembic, httpx
 - **Frontend:** React 19, Redux Toolkit, Vite 8, TypeScript 6, vitest, oxlint
 - **Scraping:** YADA (curl_cffi TLS impersonation, Playwright fallback, strategy ladder)
-- **LLM:** OpenAI-compatible endpoints, so any provider swaps in through one env var (`KARA_LLM_CHAIN`) with no code changes; retry and failover across the chain. Running InferX, also wired for NIM, Groq, OpenAI
+- **LLM:** OpenAI-compatible, so any compatible endpoint swaps in through one env var (`KARA_LLM_CHAIN`). Runs on InferX. One provider, one model on purpose: the hard parts are the scraper, the agent loop and the citation rules, not the model call.
 - **Infra:** EC2 + nginx + systemd behind CloudFront
