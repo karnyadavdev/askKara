@@ -37,12 +37,6 @@ class Settings:
     nim_model: str = "nvidia/nemotron-3-ultra-550b-a55b"
     inferx_api_key: str = ""
     inferx_model: str = "deepseek-v4.1-flash-1017-basic"
-    gemini_api_key: str = ""
-    gemini_model: str = "gemini-4-hydrogen"
-    bedrock_model: str = ""
-    bedrock_region: str = "us-east-1"
-    bedrock_api_key: str = ""
-    bedrock_secret_key: str = ""
     llm_timeout: float = 300.0
 
     yada_mode: str = "import"
@@ -84,7 +78,6 @@ class Settings:
             "mistral": self.mistral_api_key,
             "nim": self.nim_api_key,
             "inferx": self.inferx_api_key,
-            "gemini": self.gemini_api_key,
         }
         return any(keys.get(name, "").strip() for name in self.llm_chain)
 
@@ -125,12 +118,6 @@ def get_settings() -> Settings:
         nim_model=os.getenv("NIM_MODEL", "nvidia/nemotron-3-ultra-550b-a55b").strip(),
         inferx_api_key=os.getenv("INFERX_API_KEY", "").strip(),
         inferx_model=os.getenv("INFERX_MODEL", "deepseek-v4.1-flash-1017-basic").strip(),
-        gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
-        gemini_model=os.getenv("GEMINI_MODEL", "gemini-4-hydrogen").strip(),
-        bedrock_model=os.getenv("BEDROCK_MODEL", "").strip(),
-        bedrock_region=os.getenv("BEDROCK_REGION", "us-east-1").strip(),
-        bedrock_api_key=os.getenv("BEDROCK_AWS_ACCESS_KEY_ID", os.getenv("AWS_ACCESS_KEY_ID", "")).strip(),
-        bedrock_secret_key=os.getenv("BEDROCK_AWS_SECRET_ACCESS_KEY", os.getenv("AWS_SECRET_ACCESS_KEY", "")).strip(),
         llm_timeout=float(os.getenv("KARA_LLM_TIMEOUT", "300")),
         yada_mode=os.getenv("YADA_MODE", "import").strip().lower(),
         yada_root=os.getenv("YADA_ROOT", "").strip(),

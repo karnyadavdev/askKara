@@ -61,7 +61,7 @@ class ResilientProvider(LLMProvider):
 
 
 def build_provider(settings: Settings) -> ResilientProvider:
-    from kara.llm.providers import BedrockProvider, GeminiProvider, NIMProvider, OpenAICompatibleProvider
+    from kara.llm.providers import NIMProvider, OpenAICompatibleProvider
 
     configs: dict[str, tuple[str, str, str]] = {
         "groq": (settings.groq_api_key, settings.groq_model, "https://api.groq.com/openai/v1"),
@@ -70,18 +70,10 @@ def build_provider(settings: Settings) -> ResilientProvider:
         "mistral": (settings.mistral_api_key, settings.mistral_model, "https://api.mistral.ai/v1"),
         "nim": (settings.nim_api_key, settings.nim_model, "https://integrate.api.nvidia.com/v1"),
         "inferx": (settings.inferx_api_key, settings.inferx_model, "https://model.inferx.net/endpoints/v1"),
-        "gemini": (settings.gemini_api_key, settings.gemini_model, ""),
     }
 
     providers: list[LLMProvider] = []
     for name in settings.llm_chain:
-        if name == "bedrock":
-            if not settings.bedrock_model:
-                raise LLMError("bedrock: BEDROCK_MODEL is not set")
-            providers.append(
-                BedrockProvider(settings.bedrock_model, region=settings.bedrock_region, timeout=settings.llm_timeout)
-            )
-            continue
         entry = configs.get(name)
         if entry is None:
             continue
@@ -90,8 +82,6 @@ def build_provider(settings: Settings) -> ResilientProvider:
             continue
         if name == "nim":
             providers.append(NIMProvider(api_key, model, settings.llm_timeout))
-        elif name == "gemini":
-            providers.append(GeminiProvider(api_key, model, settings.llm_timeout))
         elif name == "inferx":
             providers.append(
                 OpenAICompatibleProvider(
