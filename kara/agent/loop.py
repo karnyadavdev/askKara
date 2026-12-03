@@ -75,7 +75,7 @@ async def run_agent(
     reasoning_effort: str = "low",
     deep: bool = False,
 ) -> dict:
-    system = build_system_prompt(max_sources=max_sources, deep=deep)
+    system = build_system_prompt(max_sources=max_sources, deep=deep, batch_cap=getattr(runner, "_batch_cap", 10))
     messages: list[dict] = [{"role": "system", "content": system}]
     if history:
         messages.extend(history)

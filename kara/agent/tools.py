@@ -53,8 +53,8 @@ TOOL_SCHEMAS: list[dict] = [
         "description": (
             "Scrape multiple web pages with YADA in parallel. Prefer this when the user asks "
             "for multiple sites, comparisons, lists of sources, product prices across retailers, "
-            "or when web_search returns several useful URLs. It accepts 2 to 10 URLs "
-            "(up to 25 in deep research mode)."
+            "or when web_search returns several useful URLs. It accepts a batch of 2 or "
+            "more URLs; the system prompt states the current batch limit."
         ),
         "parameters": {
             "type": "object",
@@ -62,7 +62,7 @@ TOOL_SCHEMAS: list[dict] = [
                 "urls": {
                     "type": "array",
                     "items": {"type": "string"},
-                    "description": "The source URLs to scrape. Include 2 to 10 URLs.",
+                    "description": "The source URLs to scrape. Include 2 or more; choose a small batch while exploring or a larger one when the URLs are already known good.",
                 },
             },
             "required": ["urls"],

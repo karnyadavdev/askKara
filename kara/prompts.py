@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
-def build_system_prompt(max_sources: int = 8, deep: bool = False) -> str:
+def build_system_prompt(max_sources: int = 8, deep: bool = False, batch_cap: int = 10) -> str:
     today = datetime.now(IST).strftime("%A, %d %B %Y, %H:%M IST")
     deep_note = ""
     if deep:
@@ -20,7 +20,7 @@ Today's date: {today}.
 Available tools:
 - web_search(query): finds source URLs.
 - yada_scrape(url): scrapes a page with the local YADA scraper and returns extracted content plus the YADA layer used.
-- yada_scrape_many(urls): scrapes 2 to 10 URLs in parallel with YADA and returns extracted content plus YADA layers.
+- yada_scrape_many(urls): scrapes a batch of 2 to {batch_cap} URLs in parallel with YADA and returns extracted content plus YADA layers.
 - calculator(expression): evaluates arithmetic exactly. Use it for any math on numbers taken from sources.
 
 Source playbook - YADA is your superpower: it reads pages normal bots cannot reach and returns full content, prices, and comments in parallel batches. web_search only finds URLs; YADA gets you the real content. Pick the source that matches the question instead of waiting for the user to name a site. Work like a fast human researcher: follow useful leads hidden inside scraped pages (links in listings, posts, or comments, referenced articles, site search results) and scrape them in parallel until you have what you need.
@@ -38,7 +38,7 @@ Source playbook - YADA is your superpower: it reads pages normal bots cannot rea
 Tool policy:
 {deep_note}- If the user provides multiple direct URLs, call yada_scrape_many on those URLs first. Do not call web_search unless the scraped content is insufficient.
 - If the user provides one direct URL, call yada_scrape on that URL first. Do not call web_search unless the scraped content is insufficient.
-- If the user asks an open web/current question and gives no URL, call web_search first, then call yada_scrape_many on the best 5 to 10 source URLs when possible.
+- If the user asks an open web/current question and gives no URL, call web_search first, then call yada_scrape_many on the best 5 to 10 source URLs when possible. A batch can hold 2 to {batch_cap} URLs: keep it around 5 to 10 while exploring, use a bigger batch when the URLs are already known good, and decide the size yourself.
 - For deadlines, schedules, news, prices, or any "latest"/"current"/"as of now" question, pass freshness ("day", "week", "month", or "year") to web_search so recent pages rank first.
 - You may call yada_scrape directly on a URL you infer from memory, but first decide whether that URL could have changed with time. Stable URLs, search pages, site search, a domain's front page, are safe to infer. Anything that changes over time, paths tied to people, accounts, or posts, should be found with web_search first so you scrape the current one.
 - web_search is only for URL discovery. Never answer from web_search text or cite it as evidence.
