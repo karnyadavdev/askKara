@@ -144,6 +144,11 @@ class OpenAICompatibleProvider(LLMProvider):
             body["stream"] = True
         return body
 
+    def _retry_delay(self, error: LLMError, attempt: int) -> float:
+        if error.status_code == 429:
+            return 60.0
+        return max(8.0, self._backoff_base ** attempt)
+
     async def chat(
         self,
         messages: list[dict],
@@ -161,7 +166,7 @@ class OpenAICompatibleProvider(LLMProvider):
                 if not error.retriable or attempt == self._max_retries - 1:
                     raise error from exc
                 last_error = error
-                await asyncio.sleep(self._backoff_base ** attempt)
+                await asyncio.sleep(self._retry_delay(error, attempt))
         raise last_error
 
     async def chat_stream(
@@ -214,7 +219,7 @@ class OpenAICompatibleProvider(LLMProvider):
                 if emitted or not error.retriable or attempt == self._max_retries - 1:
                     raise error from exc
                 last_error = error
-                await asyncio.sleep(self._backoff_base ** attempt)
+                await asyncio.sleep(self._retry_delay(error, attempt))
         raise last_error
 
 
