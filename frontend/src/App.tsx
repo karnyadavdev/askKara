@@ -140,17 +140,19 @@ export default function App() {
           return
         }
         if (final.status === 'done' || final.status === 'error') {
-          setArchive((items) => [
-            ...items,
-            {
-              id,
-              question: final.question,
-              answer: final.status === 'done' ? final.answer : '',
-              sources: final.sources,
-              instant: final.streamed,
-              error: final.status === 'error' ? streamErrorMessage(final.error) : undefined,
-            },
-          ])
+          if (final.error !== 'auth_required') {
+            setArchive((items) => [
+              ...items,
+              {
+                id,
+                question: final.question,
+                answer: final.status === 'done' ? final.answer : '',
+                sources: final.sources,
+                instant: final.streamed,
+                error: final.status === 'error' ? streamErrorMessage(final.error) : undefined,
+              },
+            ])
+          }
           if (store.getState().auth.token) dispatch(historyApi.util.invalidateTags(['History']))
         }
         if (final.status === 'done' && final.conversationId) setConversationId(final.conversationId)
