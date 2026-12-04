@@ -41,11 +41,20 @@ async def test_normal_request_keeps_small_caps(client, monkeypatch):
 
 
 async def test_deep_rate_limit_is_separate(client):
+    reg = await client.post(
+        "/api/auth/register", json={"email": "deep@example.com", "password": "password-123"}
+    )
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
     for _ in range(3):
-        resp = await client.post("/api/ask/stream", json={"question": "deep q", "deep": True})
+        resp = await client.post(
+            "/api/ask/stream", json={"question": "deep q", "deep": True}, headers=headers
+        )
         assert resp.status_code == 200
 
-    blocked = await client.post("/api/ask/stream", json={"question": "deep q", "deep": True})
+    blocked = await client.post(
+        "/api/ask/stream", json={"question": "deep q", "deep": True}, headers=headers
+    )
     assert blocked.status_code == 429
     assert "Retry-After" in blocked.headers
 

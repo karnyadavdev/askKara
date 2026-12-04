@@ -278,10 +278,15 @@ async def test_default_thinking_is_low(client):
 async def test_deep_ignores_thinking_choice(client):
     provider = FakeStreamProvider([ChatReply(content="ok")])
     client.app.dependency_overrides[get_provider] = lambda: provider
+    reg = await client.post(
+        "/api/auth/register", json={"email": "deep@example.com", "password": "password-123"}
+    )
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
 
     resp = await client.post(
         "/api/ask/stream",
         json={"question": "hello", "max_sources": 5, "deep": True, "thinking": "low"},
+        headers=headers,
     )
 
     assert resp.status_code == 200

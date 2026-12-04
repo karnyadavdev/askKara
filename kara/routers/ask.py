@@ -64,6 +64,8 @@ async def ask_stream(
         user = await user_from_token(payload.token, session, settings)
     if settings.auth_required and user is None:
         raise HTTPException(status_code=401, detail="Authentication required")
+    if payload.deep and user is None:
+        raise HTTPException(status_code=401, detail="sign in to use deep research")
 
     limiter = _deep_limiter if payload.deep else _rate_limiter
     allowed, retry_after = limiter.check(client_ip(request))
