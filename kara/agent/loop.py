@@ -106,19 +106,19 @@ async def run_agent(
 
     for i in range(max_steps):
         round_text.clear()
+        last_turn = i >= max_steps - 1
         if i > 0:
-            last_turn = i >= max_steps - 1
             has_research = bool(used_sources or tool_trace)
             if has_research and not last_turn:
                 await emit({"type": "stage", "stage": "reviewing", "message": "Reviewing sources..."})
             else:
                 await emit({"type": "stage", "stage": "composing", "message": "Composing answer..."})
         try:
-            reply = await provider.chat_stream(messages, tools=TOOL_SCHEMAS, on_text=on_token, reasoning_effort=effort)
+            reply = await provider.chat_stream(messages, tools=None if last_turn else TOOL_SCHEMAS, on_text=on_token, reasoning_effort=effort)
         except LLMError as exc:
             if effort == MAX_EFFORT and _is_gateway_or_timeout(exc):
                 effort = FALLBACK_EFFORT
-                reply = await provider.chat_stream(messages, tools=TOOL_SCHEMAS, on_text=on_token, reasoning_effort=effort)
+                reply = await provider.chat_stream(messages, tools=None if last_turn else TOOL_SCHEMAS, on_text=on_token, reasoning_effort=effort)
             else:
                 raise
 
