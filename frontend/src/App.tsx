@@ -14,7 +14,6 @@ import type { FeedItem } from './components/FeedBlock'
 import HistorySidebar from './components/HistorySidebar'
 import LandingView from './components/LandingView'
 import ProfileModal from './components/ProfileModal'
-import ThemeToggle from './components/ThemeToggle'
 
 let blockSeq = 0
 function nextBlockId() {
@@ -277,7 +276,7 @@ export default function App() {
             <div className="followup-wrapper">
               <div className="followup-line">
                 <FollowupInput busy={running} onSubmit={startAsk} />
-                <DeepToggle />
+                <DeepToggle onRequireAuth={() => setAuthOpen(true)} />
                 <ThinkingToggle />
               </div>
             </div>
@@ -285,7 +284,6 @@ export default function App() {
         )}
       </main>
 
-      <ThemeToggle />
       {authOpen ? (
         <AuthModal
           onClose={() => setAuthOpen(false)}

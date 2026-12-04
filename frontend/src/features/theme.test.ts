@@ -36,7 +36,7 @@ describe('initTheme', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBeNull()
   })
 
-  it('tracks live browser changes until a manual choice is stored', () => {
+  it('tracks live browser changes', () => {
     const scheme = mockScheme(true)
     initTheme()
 
@@ -45,12 +45,5 @@ describe('initTheme', () => {
 
     scheme.change(true)
     expect(document.documentElement.getAttribute('data-theme')).toBe('light')
-  })
-
-  it('prefers a stored manual choice over the browser', () => {
-    mockScheme(true)
-    localStorage.setItem('kara_theme', 'dark')
-    initTheme()
-    expect(document.documentElement.getAttribute('data-theme')).toBeNull()
   })
 })
