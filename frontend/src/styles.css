@@ -804,21 +804,10 @@ body {
     border-color: var(--green);
 }
 
-.followup-line::before {
-    content: '+';
-    position: absolute;
-    left: 0;
-    top: 33px;
-    transform: translateY(-50%);
-    color: var(--green);
-    font-size: 1.5rem;
-    pointer-events: none;
-}
-
 .input-followup {
     display: block;
     width: 100%;
-    padding: 20px 20px 20px 40px;
+    padding: 20px;
     font-size: 1.2rem;
     line-height: 1.4;
     color: var(--input-text);
