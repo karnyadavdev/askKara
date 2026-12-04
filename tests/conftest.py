@@ -24,6 +24,15 @@ def _reset(tmp_path, monkeypatch, auth_required="0"):
     monkeypatch.setenv("KARA_LLM_CHAIN", "nim")
     monkeypatch.setenv("NIM_API_KEY", "test-key")
     monkeypatch.setenv("KARA_SUMMARIZE", "0")
+    for name in (
+        "KARA_MAX_SOURCES_CAP",
+        "KARA_MAX_STEPS",
+        "KARA_DEEP_MAX_SOURCES",
+        "KARA_DEEP_MAX_STEPS",
+        "KARA_NORMAL_REASONING_EFFORT",
+        "KARA_DEEP_REASONING_EFFORT",
+    ):
+        monkeypatch.delenv(name, raising=False)
     get_settings.cache_clear()
     reset_db_state()
     reset_runtime_state()

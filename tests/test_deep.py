@@ -9,9 +9,14 @@ async def test_deep_request_raises_caps_and_steps(client, monkeypatch):
         return await real(question, **kwargs)
 
     monkeypatch.setattr(ask_module, "run_agent", spy)
+    reg = await client.post(
+        "/api/auth/register", json={"email": "deep@example.com", "password": "password-123"}
+    )
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
     resp = await client.post(
         "/api/ask/stream",
         json={"question": "deep question", "max_sources": 99, "deep": True},
+        headers=headers,
     )
     assert resp.status_code == 200
     assert captured["max_sources"] == 35
@@ -85,12 +90,18 @@ async def test_omitted_max_sources_uses_mode_default(client, monkeypatch):
         return await real(question, **kwargs)
 
     monkeypatch.setattr(ask_module, "run_agent", spy)
+    reg = await client.post(
+        "/api/auth/register", json={"email": "deep@example.com", "password": "password-123"}
+    )
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
 
     await client.post("/api/ask/stream", json={"question": "normal q"})
     assert captured["max_sources"] == 10
 
     captured.clear()
-    await client.post("/api/ask/stream", json={"question": "deep q", "deep": True})
+    await client.post(
+        "/api/ask/stream", json={"question": "deep q", "deep": True}, headers=headers
+    )
     assert captured["max_sources"] == 35
 
 
@@ -120,10 +131,16 @@ async def test_reasoning_effort_follows_mode(client, monkeypatch):
         return await real(question, **kwargs)
 
     monkeypatch.setattr(ask_module, "run_agent", spy)
+    reg = await client.post(
+        "/api/auth/register", json={"email": "deep@example.com", "password": "password-123"}
+    )
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
 
     await client.post("/api/ask/stream", json={"question": "normal q"})
     assert captured["reasoning_effort"] == "low"
 
     captured.clear()
-    await client.post("/api/ask/stream", json={"question": "deep q", "deep": True})
+    await client.post(
+        "/api/ask/stream", json={"question": "deep q", "deep": True}, headers=headers
+    )
     assert captured["reasoning_effort"] == "high"
