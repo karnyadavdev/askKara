@@ -857,12 +857,8 @@ body {
         border-bottom: none;
     }
 
-    .followup-line::before {
-        left: 20px;
-    }
-
     .input-followup {
-        padding-left: 60px;
+        padding-left: 20px;
     }
 
     .followup-line form {
@@ -881,6 +877,16 @@ body {
 
     .section-results .followup-line .deep-toggle {
         margin-left: 0;
+    }
+}
+
+@media (min-width: 769px) and (max-width: 1048px) {
+    main:has(.section-results.active) ~ .theme-toggle {
+        bottom: 115px;
+    }
+
+    .followup-line {
+        padding-right: 20px;
     }
 }
 
