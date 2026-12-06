@@ -147,7 +147,7 @@ async def test_model_narration_is_replaced_by_a_milestone_step(client):
     assert "token" not in types
 
     steps = [event["text"] for event in events if event["type"] == "step"]
-    assert steps == ["Started research", "Fetched 1 page: example.com", "Read 1 source: example.com"]
+    assert steps == ["Started research", "Fetched 1 page: example.com", "Read 1 source: example.com", "Reviewed sources"]
 
     stages = [event.get("stage") for event in events if event["type"] == "stage"]
     assert stages[0] == "researching"

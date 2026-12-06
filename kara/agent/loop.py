@@ -140,6 +140,11 @@ async def run_agent(
         stage_state["past"] = past
         await emit({"type": "stage", "stage": key, "message": message})
 
+    async def flush_stage() -> None:
+        if stage_state["key"] != "researching" and stage_state["past"]:
+            await emit({"type": "step", "text": stage_state["past"]})
+            stage_state["past"] = ""
+
     async def on_token(text: str) -> None:
         round_text.append(text)
         if stage_state["key"] != "reviewing":
@@ -169,6 +174,7 @@ async def run_agent(
                 raise
 
         if not reply.tool_calls:
+            await flush_stage()
             answer = clean_answer_text(reply.content or "")
             if not used_sources:
                 if answer and not tool_trace and not needs_page_or_current_data(question):
@@ -306,7 +312,12 @@ async def run_agent(
             tool_trace.append({"tool": name, "args": call.arguments, "ok": response.get("ok", True)})
 
             if pages:
-                await emit({"type": "step", "text": _pages_label(pages, "Fetched")})
+                if name == "yada_scrape":
+                    fetched = pages if response.get("ok") else []
+                else:
+                    fetched = [str(item.get("url") or "") for item in response.get("results") or [] if item.get("ok")]
+                if fetched:
+                    await emit({"type": "step", "text": _pages_label(fetched, "Fetched")})
             if name == "web_search" and response.get("ok"):
                 await emit({"type": "step", "text": "Searched for sources"})
 

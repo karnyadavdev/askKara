@@ -110,7 +110,7 @@ async def test_stage_labels_never_rewind_and_narration_is_dropped():
     assert len(researching) == 1
 
     steps = [event["text"] for event in events if event["type"] == "step"]
-    assert steps == ["Started research", "Fetched 1 page: example.com", "Read 1 source: example.com"]
+    assert steps == ["Started research", "Fetched 1 page: example.com", "Read 1 source: example.com", "Reviewed sources"]
 
     stages = [event["stage"] for event in events if event["type"] == "stage"]
     assert stages[0] == "researching"
