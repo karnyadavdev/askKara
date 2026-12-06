@@ -7,7 +7,6 @@ interface StreamState {
   stage: string
   answer: string
   steps: string[]
-  stageArchived: boolean
   sources: Source[]
   status: 'idle' | 'running' | 'done' | 'error'
   error: string
@@ -22,7 +21,6 @@ const initialState: StreamState = {
   stage: '',
   answer: '',
   steps: [],
-  stageArchived: false,
   sources: [],
   status: 'idle',
   error: '',
@@ -41,7 +39,6 @@ const streamSlice = createSlice({
       state.stage = ''
       state.answer = ''
       state.steps = []
-      state.stageArchived = false
       state.sources = []
       state.status = 'running'
       state.error = ''
@@ -52,10 +49,7 @@ const streamSlice = createSlice({
       state.conversationId = action.payload
     },
     stage(state, action: PayloadAction<string>) {
-      const next = action.payload
-      if (state.stage && state.stage !== next && !state.stageArchived) state.steps.push(state.stage)
-      state.stage = next
-      state.stageArchived = false
+      state.stage = action.payload
     },
     token(state, action: PayloadAction<string>) {
       state.answer += action.payload
@@ -64,10 +58,7 @@ const streamSlice = createSlice({
     step(state, action: PayloadAction<string>) {
       const text = action.payload.trim()
       if (!text) return
-      if (state.stage && !state.stageArchived) {
-        state.steps.push(state.stage)
-        state.stageArchived = true
-      }
+      if (state.steps[state.steps.length - 1] === text) return
       state.steps.push(text)
     },
     answer(state, action: PayloadAction<{ answer: string; sources: Source[] }>) {

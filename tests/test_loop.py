@@ -78,7 +78,7 @@ async def test_tool_call_path_collects_sources_and_stages():
     assert "fetching" in stages and "reviewing" in stages
 
 
-async def test_stage_labels_never_rewind_and_narration_becomes_a_step():
+async def test_stage_labels_never_rewind_and_narration_is_dropped():
     provider = FakeStreamProvider(
         [
             ChatReply(
@@ -104,13 +104,13 @@ async def test_stage_labels_never_rewind_and_narration_becomes_a_step():
 
     types = [event["type"] for event in events]
     assert "stream_reset" not in types
-    assert "token" in types
+    assert "token" not in types
 
     researching = [event for event in events if event["type"] == "stage" and event["stage"] == "researching"]
     assert len(researching) == 1
 
     steps = [event["text"] for event in events if event["type"] == "step"]
-    assert steps == ["need the page first"]
+    assert steps == ["Started research", "Fetched 1 page: example.com", "Read 1 source: example.com"]
 
     stages = [event["stage"] for event in events if event["type"] == "stage"]
     assert stages[0] == "researching"

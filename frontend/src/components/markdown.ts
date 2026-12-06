@@ -117,6 +117,11 @@ export function renderAnswerMarkdown(text: string): string {
       continue
     }
 
+    if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      html.push('<hr>')
+      continue
+    }
+
     const bullet = trimmed.match(/^[-*]\s+(.+)$/)
     if (bullet) {
       html.push(`<p class="answer-bullet">${formatInlineMarkdown(bullet[1])}</p>`)

@@ -115,20 +115,20 @@ async def test_provider_auth_failure_emits_error_event(client):
     assert "authentication" in last["message"]
 
 
-async def test_tokens_streamed_to_frontend(client):
+async def test_answer_is_delivered_once_it_is_complete(client):
     client.app.dependency_overrides[get_provider] = lambda: FakeStreamProvider([ChatReply(content="Hello world.")])
 
     resp = await ask(client, "What is the capital of France?")
 
     events = parse_ndjson(resp.text)
     types = [event["type"] for event in events]
-    assert "token" in types
+    assert "token" not in types
     assert "stream_reset" not in types
     assert events[-1]["type"] == "done"
     assert events[-1]["answer"] == "Hello world."
 
 
-async def test_model_narration_becomes_a_step_instead_of_a_reset(client):
+async def test_model_narration_is_replaced_by_a_milestone_step(client):
     client.app.dependency_overrides[get_provider] = lambda: FakeStreamProvider(
         [
             ChatReply(
@@ -144,11 +144,10 @@ async def test_model_narration_becomes_a_step_instead_of_a_reset(client):
     events = parse_ndjson(resp.text)
     types = [event["type"] for event in events]
     assert "stream_reset" not in types
-    assert "token" in types
+    assert "token" not in types
 
-    steps = [event for event in events if event["type"] == "step"]
-    assert len(steps) == 1
-    assert steps[0]["text"] == "let me check"
+    steps = [event["text"] for event in events if event["type"] == "step"]
+    assert steps == ["Started research", "Fetched 1 page: example.com", "Read 1 source: example.com"]
 
     stages = [event.get("stage") for event in events if event["type"] == "stage"]
     assert stages[0] == "researching"

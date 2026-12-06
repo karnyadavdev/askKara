@@ -608,8 +608,9 @@ body {
 }
 
 .answer-block .thinking-line {
-    color: var(--text-dim);
+    color: var(--text-strong);
     font-style: normal;
+    font-weight: 600;
     letter-spacing: 0;
 }
 
@@ -640,9 +641,26 @@ body {
     }
 }
 
+.answer-block .stage-label {
+    animation: stagePulse 1.8s ease-in-out infinite;
+}
+
+@keyframes stagePulse {
+    0%,
+    100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.55;
+    }
+}
+
 .answer-block .step-toggle {
     display: flex;
     align-items: baseline;
+    justify-content: space-between;
+    width: 100%;
     gap: 0.5em;
     background: none;
     border: 0;
@@ -654,26 +672,33 @@ body {
     cursor: pointer;
 }
 
-.answer-block .step-toggle-mark {
+.answer-block .step-chevron {
     flex: 0 0 auto;
+    align-self: center;
     color: var(--text-dim);
+    transition: transform 0.18s ease;
 }
 
-.answer-block .step-toggle-count {
-    font-size: 0.85em;
-    color: var(--text-dim);
-    opacity: 0.75;
+.answer-block .step-toggle[aria-expanded="true"] .step-chevron {
+    transform: rotate(90deg);
 }
 
-.answer-block .step-toggle:hover .step-toggle-count,
-.answer-block .step-toggle:focus-visible .step-toggle-count {
-    opacity: 1;
+.answer-block .step-dots::after {
+    content: "";
+    display: inline-block;
+    width: 1.5em;
+    text-align: left;
+    animation: thinkingDots 2.6s steps(4, end) infinite;
+}
+
+.answer-block .step-toggle[aria-expanded="true"] .thinking-dots::after {
+    animation: none;
+    content: "";
 }
 
 .answer-block .step-history {
     margin-top: 0.6em;
     padding-left: 1.2em;
-    border-left: 1px solid var(--text-dim);
 }
 
 .answer-block .step-history-item {
@@ -1144,6 +1169,12 @@ body {
     padding: 0.12em 0.35em;
     background: rgba(255, 255, 255, 0.08);
     border-radius: 3px;
+}
+
+.answer-block hr {
+    border: 0;
+    border-top: 1px solid var(--border-medium);
+    margin: 1.4em 0;
 }
 
 .answer-table {

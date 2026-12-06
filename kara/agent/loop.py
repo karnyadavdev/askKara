@@ -1,4 +1,5 @@
 import re
+from urllib.parse import urlparse
 
 from kara.agent.summarize import summarize_texts
 from kara.agent.tools import TOOL_SCHEMAS, SourceBudget, ToolRunner, TOOL_TEXT_LIMIT, dumps, urls_in_text
@@ -9,6 +10,8 @@ from kara.prompts import build_system_prompt
 MAX_ATTEMPTS = 3
 MAX_EFFORT = "max"
 FALLBACK_EFFORT = "high"
+COMPOSING_AFTER_CHARS = 200
+DOMAINS_SHOWN = 3
 
 
 def _is_gateway_or_timeout(exc: LLMError) -> bool:
@@ -62,6 +65,42 @@ def needs_page_or_current_data(text: str) -> bool:
     )
 
 
+def _host(url: str) -> str:
+    host = urlparse(str(url or "")).netloc.lower()
+    if host.startswith("www."):
+        host = host[4:]
+    return host.split(":")[0]
+
+
+def _hosts(urls) -> list[str]:
+    hosts: list[str] = []
+    for url in urls:
+        host = _host(url)
+        if host and host not in hosts:
+            hosts.append(host)
+    return hosts
+
+
+def _with_hosts(label: str, hosts: list[str]) -> str:
+    if not hosts:
+        return label
+    shown = ", ".join(hosts[:DOMAINS_SHOWN])
+    extra = len(hosts) - DOMAINS_SHOWN
+    if extra > 0:
+        shown = f"{shown} +{extra} more"
+    return f"{label}: {shown}"
+
+
+def _pages_label(urls: list[str], verb: str) -> str:
+    count = len(urls)
+    return _with_hosts(f"{verb} {count} page{'s' if count != 1 else ''}", _hosts(urls))
+
+
+def _read_sources_step(sources: list[dict]) -> str:
+    count = len(sources)
+    return _with_hosts(f"Read {count} source{'s' if count != 1 else ''}", _hosts(source.get("url") for source in sources))
+
+
 async def run_agent(
     question: str,
     *,
@@ -92,17 +131,24 @@ async def run_agent(
         if on_event:
             await on_event(payload)
 
+    stage_state = {"key": "researching", "past": ""}
+
+    async def set_stage(key: str, message: str, past: str = "") -> None:
+        if stage_state["past"]:
+            await emit({"type": "step", "text": stage_state["past"]})
+        stage_state["key"] = key
+        stage_state["past"] = past
+        await emit({"type": "stage", "stage": key, "message": message})
+
     async def on_token(text: str) -> None:
         round_text.append(text)
-        await emit({"type": "token", "text": text})
+        if stage_state["key"] != "reviewing":
+            return
+        if len("".join(round_text)) < COMPOSING_AFTER_CHARS:
+            return
+        await set_stage("composing", "Composing answer...")
 
-    async def flush_step() -> None:
-        text = "".join(round_text).strip()
-        round_text.clear()
-        if text:
-            await emit({"type": "step", "text": text})
-
-    await emit({"type": "stage", "stage": "researching", "message": "Researching..."})
+    await set_stage("researching", "Starting research...", "Started research")
 
     for i in range(max_steps):
         round_text.clear()
@@ -110,9 +156,9 @@ async def run_agent(
         if i > 0:
             has_research = bool(used_sources or tool_trace)
             if has_research and not last_turn:
-                await emit({"type": "stage", "stage": "reviewing", "message": "Reviewing sources..."})
+                await set_stage("reviewing", "Reviewing sources...", "Reviewed sources")
             else:
-                await emit({"type": "stage", "stage": "composing", "message": "Composing answer..."})
+                await set_stage("composing", "Composing answer...")
         try:
             reply = await provider.chat_stream(messages, tools=None if last_turn else TOOL_SCHEMAS, on_text=on_token, reasoning_effort=effort)
         except LLMError as exc:
@@ -121,9 +167,6 @@ async def run_agent(
                 reply = await provider.chat_stream(messages, tools=None if last_turn else TOOL_SCHEMAS, on_text=on_token, reasoning_effort=effort)
             else:
                 raise
-
-        if reply.tool_calls:
-            await flush_step()
 
         if not reply.tool_calls:
             answer = clean_answer_text(reply.content or "")
@@ -147,7 +190,6 @@ async def run_agent(
                         ),
                     }
                 )
-                await flush_step()
                 continue
             return {
                 "answer": answer or "No final answer was returned.",
@@ -174,11 +216,7 @@ async def run_agent(
 
         for call in reply.tool_calls:
             if call.name == "web_search":
-                await emit({"type": "stage", "stage": "searching", "message": "Searching for sources..."})
-            elif call.name == "yada_scrape":
-                await emit({"type": "stage", "stage": "fetching", "message": "Fetching source page..."})
-            elif call.name == "yada_scrape_many":
-                await emit({"type": "stage", "stage": "fetching", "message": "Fetching source pages..."})
+                await set_stage("searching", "Searching for sources...")
 
             args = dict(call.arguments)
 
@@ -255,11 +293,25 @@ async def run_agent(
                     continue
                 args["urls"] = filtered
 
+            loaded: list[dict] = []
+            pages: list[str] = []
+            if call.name == "yada_scrape":
+                pages = [str(args.get("url") or "")]
+                await set_stage("fetching", _pages_label(pages, "Fetching"))
+            elif call.name == "yada_scrape_many":
+                pages = [str(candidate) for candidate in args.get("urls") or []]
+                await set_stage("fetching", _pages_label(pages, "Fetching"))
+
             name, response = await runner.execute(call.name, args)
             tool_trace.append({"tool": name, "args": call.arguments, "ok": response.get("ok", True)})
 
+            if pages:
+                await emit({"type": "step", "text": _pages_label(pages, "Fetched")})
+            if name == "web_search" and response.get("ok"):
+                await emit({"type": "step", "text": "Searched for sources"})
+
             if summarize and name in {"yada_scrape", "yada_scrape_many"}:
-                await emit({"type": "stage", "stage": "digesting", "message": "Digesting sources..."})
+                await set_stage("digesting", "Digesting sources...")
                 if name == "yada_scrape":
                     response["text"] = (await summarize_texts(provider, question, [response.get("text") or ""]))[0]
                 else:
@@ -269,6 +321,7 @@ async def run_agent(
                     )
                     for item, summary in zip(results, summaries):
                         item["text"] = summary
+                await emit({"type": "step", "text": "Digested sources"})
 
             if name == "yada_scrape":
                 url = response.get("url") or ""
@@ -276,14 +329,14 @@ async def run_agent(
                     if url not in scraped_urls:
                         scraped_urls.add(url)
                         budget.add(len(response.get("text") or ""))
-                        used_sources.append(
-                            {
-                                "title": response.get("title") or response.get("url"),
-                                "url": response.get("url"),
-                                "text": response.get("text") or "",
-                                "layer": response.get("layer") or "none",
-                            }
-                        )
+                        source = {
+                            "title": response.get("title") or response.get("url"),
+                            "url": response.get("url"),
+                            "text": response.get("text") or "",
+                            "layer": response.get("layer") or "none",
+                        }
+                        used_sources.append(source)
+                        loaded.append(source)
                 else:
                     attempts[url] = attempts.get(url, 0) + 1
             elif name == "yada_scrape_many":
@@ -296,14 +349,17 @@ async def run_agent(
                         continue
                     scraped_urls.add(url)
                     budget.add(len(source.get("text") or ""))
-                    used_sources.append(
-                        {
-                            "title": source.get("title") or source.get("url"),
-                            "url": source.get("url"),
-                            "text": source.get("text") or "",
-                            "layer": source.get("layer") or "none",
-                        }
-                    )
+                    collected = {
+                        "title": source.get("title") or source.get("url"),
+                        "url": source.get("url"),
+                        "text": source.get("text") or "",
+                        "layer": source.get("layer") or "none",
+                    }
+                    used_sources.append(collected)
+                    loaded.append(collected)
+
+            if loaded:
+                await emit({"type": "step", "text": _read_sources_step(loaded)})
 
             messages.append(
                 {

@@ -15,14 +15,15 @@ describe('StageLine', () => {
 
     const toggle = screen.getByRole('button')
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByText('2 earlier')).toBeInTheDocument()
+    expect(toggle.querySelector('.step-chevron')).not.toBeNull()
+    expect(screen.queryByText(/earlier/)).toBeNull()
     expect(screen.queryByText('need the page first')).toBeNull()
 
     fireEvent.click(toggle)
 
     expect(screen.getByRole('button')).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText('need the page first')).toBeInTheDocument()
-    expect(screen.queryByText('2 earlier')).toBeNull()
+    expect(screen.queryByText(/earlier/)).toBeNull()
   })
 
   it('keeps the newest entry at the top of the opened box', () => {
@@ -33,6 +34,6 @@ describe('StageLine', () => {
     fireEvent.click(screen.getByRole('button'))
 
     const items = Array.from(container.querySelectorAll('.step-history-item')).map((el) => el.textContent)
-    expect(items).toEqual(['new note', 'old note', 'Researching...'])
+    expect(items).toEqual(['new note', 'old note', 'Researching'])
   })
 })
