@@ -25,8 +25,6 @@ AskKara is a research assistant that answers questions with live web sources. A 
 
 ## Architecture
 
-Why it's built this way: [ADR records](docs/adr/) on SQLite vs Postgres and the single-box deploy. Scaling plans: [docs/scaling.md](docs/scaling.md).
-
 ### Streaming protocol
 
 The backend streams **NDJSON** (`application/x-ndjson`): one JSON object per line, newline-delimited. It is not Server-Sent Events — there is no `data:` prefix and no `EventSource`. The frontend reads the body with `fetch` + `ReadableStream` and splits on `\n` (`frontend/src/features/askStream.ts`, `parseEvents.ts`).
