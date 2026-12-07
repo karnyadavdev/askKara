@@ -608,9 +608,8 @@ body {
 }
 
 .answer-block .thinking-line {
-    color: var(--text-strong);
+    color: var(--text-dim);
     font-style: normal;
-    font-weight: 600;
     letter-spacing: 0;
 }
 
@@ -680,7 +679,15 @@ body {
 }
 
 .answer-block .step-toggle[aria-expanded="true"] .step-chevron {
-    transform: rotate(90deg);
+    transform: rotate(180deg);
+}
+
+.answer-block .step-toggle:disabled {
+    cursor: default;
+}
+
+.answer-block .step-toggle:disabled .step-chevron {
+    opacity: 0.45;
 }
 
 .answer-block .step-dots::after {

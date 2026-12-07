@@ -14,41 +14,36 @@ export default function StageLine({ message, steps }: Props) {
   return (
     <div className="answer-block">
       <p className="thinking-line">
-        {hasHistory ? (
-          <button
-            type="button"
-            className="step-toggle"
-            aria-expanded={open}
-            onClick={() => setOpen((value) => !value)}
-          >
-            <span className="thinking-dots">
-              <span className="stage-label">{clean}</span>
-            </span>
-            <svg className="step-chevron" width="12" height="12" viewBox="0 0 10 10" aria-hidden="true">
-              <path
-                d="M3.5 2.5 L6.5 5 L3.5 7.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-        ) : (
+        <button
+          type="button"
+          className="step-toggle"
+          disabled={!hasHistory}
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
           <span className="thinking-dots">
             <span className="stage-label">{clean}</span>
           </span>
-        )}
+          <svg className="step-chevron" width="12" height="12" viewBox="0 0 10 10" aria-hidden="true">
+            <path
+              d="M2.5 3.5 L5 6.5 L7.5 3.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
       </p>
       {open && hasHistory ? (
         <div className="step-history">
-          {[...history].reverse().map((text, index) => {
+          {history.map((text, index) => {
             const stripped = text.replace(/\.+\s*$/, '')
             return (
               <p className="step-history-item" key={`${index}-${stripped.slice(0, 32)}`}>
                 {stripped}
-                {index === 0 ? <span className="step-dots" /> : null}
+                {index === history.length - 1 ? <span className="step-dots" /> : null}
               </p>
             )
           })}
