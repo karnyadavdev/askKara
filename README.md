@@ -43,7 +43,7 @@ I got tired of asking ChatGPT, Claude, Gemini, and Codex for live prices or real
 
 <br>
 
-| | AskKara | ChatGPT / Claude / Gemini / Codex |
+| | AskKara | ChatGPT / Claude / Gemini |
 | :--- | :--- | :--- |
 | **How it reads pages** | Bulk-scrapes full live pages in parallel over HTTP/TLS (no browsers; YADA's browser layers stay off) | Cached search snippets, or slow browser agents opening one tab at a time |
 | **Exploration depth** | Fast parallel scraping lets the agent follow links recursively across multiple hops | Latency and bot walls force browser agents to stop after a few pages |
