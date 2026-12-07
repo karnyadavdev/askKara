@@ -1,6 +1,7 @@
 import ast
 import json
 import re
+from collections.abc import Mapping, Sequence
 from urllib.parse import urlparse
 
 from kara.scraper.search import search_web
@@ -164,8 +165,10 @@ class ToolRunner:
         yada: YadaClient,
         max_sources: int = 8,
         search_enabled: bool = True,
-        search_provider: str = "ddgs",
+        search_provider: str | Sequence[str] = "ddgs",
         search_api_key: str = "",
+        search_providers: Sequence[str] | None = None,
+        search_api_keys: Mapping[str, str] | None = None,
         batch_cap: int = 10,
         trim_text: bool = True,
         budget: SourceBudget | None = None,
@@ -173,8 +176,34 @@ class ToolRunner:
         self._yada = yada
         self._max_sources = max_sources
         self._search_enabled = search_enabled
-        self._search_provider = search_provider
-        self._search_api_key = search_api_key
+        if search_providers is not None:
+            chain = [str(part).strip().lower() for part in search_providers if str(part).strip()]
+        elif isinstance(search_provider, str):
+            chain = [part.strip().lower() for part in search_provider.split(",") if part.strip()]
+        else:
+            chain = [str(part).strip().lower() for part in search_provider if str(part).strip()]
+        self._search_providers = tuple(chain) or ("ddgs",)
+        self._search_provider = self._search_providers[0]
+        if search_api_keys is not None:
+            normalized_keys: dict[str, str | tuple[str, ...]] = {}
+            for key_name, key_value in search_api_keys.items():
+                name = str(key_name).strip().lower()
+                if isinstance(key_value, Sequence) and not isinstance(key_value, str):
+                    normalized_keys[name] = tuple(
+                        str(item).strip() for item in key_value if str(item).strip()
+                    )
+                else:
+                    normalized_keys[name] = str(key_value or "").strip()
+            self._search_api_keys = normalized_keys
+        elif search_api_key:
+            self._search_api_keys = {self._search_provider: search_api_key}
+        else:
+            self._search_api_keys = {}
+        primary_key = self._search_api_keys.get(self._search_provider, search_api_key)
+        if isinstance(primary_key, Sequence) and not isinstance(primary_key, str):
+            self._search_api_key = primary_key[0] if primary_key else search_api_key
+        else:
+            self._search_api_key = str(primary_key or search_api_key)
         self._batch_cap = max(2, min(batch_cap, 40))
         self._trim_text = trim_text
         self._budget = budget or SourceBudget(max_sources, max_sources * TOOL_TEXT_LIMIT)
@@ -218,8 +247,8 @@ class ToolRunner:
         outcome = await search_web(
             query,
             max_results=max_results,
-            provider=self._search_provider,
-            api_key=self._search_api_key,
+            provider=self._search_providers,
+            api_key=self._search_api_keys,
             freshness=freshness,
         )
         if not outcome["ok"]:

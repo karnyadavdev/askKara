@@ -15,7 +15,7 @@ AskKara is a research assistant that answers questions with live web sources. A 
 ## What it does
 
 - Accepts natural-language questions and direct URLs.
-- Discovers sources through a pluggable search provider: `ddgs` (keyless DuckDuckGo, the code default), `tavily`, `serper` (real Google results), `brave`. Select with `KARA_SEARCH_PROVIDER`; production runs `serper`.
+- Discovers sources through a pluggable search provider chain: `ddgs` (keyless DuckDuckGo, the code default), `tavily`, `serper` (real Google results), `brave`. Set `KARA_SEARCH_PROVIDER` to a comma-separated chain; the first provider that returns results wins and failures fall through to the next. Production runs `serper,ddgs`, so search keeps working when the Serper credits run out. Multiple Serper keys can be listed in `SERPER_API_KEYS`: keys are tried in order, an exhausted key is skipped entirely until its `/account` balance shows quota again (checked lazily, only when a search needs it), and a recovered key becomes primary again automatically.
 - Supports an optional freshness window that *restricts* results to a time range (ddgs `timelimit`, serper `tbs=qdr:`, brave `freshness`). The model chooses it per search call; there is no request field for it.
 - Scrapes pages through YADA's HTTP layers only (`allow_browser=False`): fast, no browser launch per source.
 - Runs a research loop in the background while stage/step narration streams to the UI, with per-source citations.
@@ -109,7 +109,7 @@ Open http://localhost:5173. Health check: http://127.0.0.1:4177/api/health
 ## Tests
 
 ```bash
-python -m pytest tests -q --cov=kara   # 228 backend tests (needs pytest-cov)
+python -m pytest tests -q --cov=kara   # 238 backend tests (needs pytest-cov)
 cd frontend
 npm run lint                           # oxlint
 npm run test:coverage                  # 71 frontend tests (vitest)

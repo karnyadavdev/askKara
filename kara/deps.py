@@ -37,14 +37,14 @@ def reset_runtime_state() -> None:
     _yada = None
 
 
-def search_key_for(settings: Settings) -> str:
-    if settings.search_provider == "tavily":
-        return settings.tavily_api_key
-    if settings.search_provider == "serper":
-        return settings.serper_api_key
-    if settings.search_provider == "brave":
-        return settings.brave_api_key
-    return ""
+def search_key_for(settings: Settings, provider: str | None = None) -> str:
+    name = (provider or settings.search_provider).strip().lower()
+    keys = settings.search_keys.get(name, ("",))
+    return keys[0] if keys else ""
+
+
+def search_keys_for(settings: Settings) -> dict[str, tuple[str, ...]]:
+    return {name: settings.search_keys.get(name, ("",)) for name in settings.search_providers}
 
 
 def build_runner(settings: Settings, yada: YadaClient, deep: bool = False, summarize: bool = False) -> ToolRunner:
@@ -56,6 +56,8 @@ def build_runner(settings: Settings, yada: YadaClient, deep: bool = False, summa
         search_enabled=settings.search_enabled,
         search_provider=settings.search_provider,
         search_api_key=search_key_for(settings),
+        search_providers=settings.search_providers,
+        search_api_keys=search_keys_for(settings),
         batch_cap=settings.deep_batch_cap if deep else 10,
         trim_text=not summarize,
         budget=SourceBudget(max_sources, budget_total),

@@ -46,9 +46,10 @@ class Settings:
     scrape_timeout: float = 100.0
 
     search_enabled: bool = True
-    search_provider: str = "ddgs"
+    search_providers: tuple[str, ...] = ("ddgs",)
     tavily_api_key: str = ""
     serper_api_key: str = ""
+    serper_api_keys: tuple[str, ...] = ()
     brave_api_key: str = ""
     trust_proxy: bool = False
     max_steps: int = 12
@@ -89,6 +90,20 @@ class Settings:
             return bool(self.yada_api_url.strip())
         return bool(self.yada_root.strip())
 
+    @property
+    def search_provider(self) -> str:
+        return self.search_providers[0] if self.search_providers else "ddgs"
+
+    @property
+    def search_keys(self) -> dict[str, tuple[str, ...]]:
+        serper_keys = self.serper_api_keys or ((self.serper_api_key,) if self.serper_api_key else ("",))
+        return {
+            "ddgs": ("",),
+            "tavily": (self.tavily_api_key,),
+            "serper": serper_keys,
+            "brave": (self.brave_api_key,),
+        }
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
@@ -98,6 +113,12 @@ def get_settings() -> Settings:
 
     chain_raw = os.getenv("KARA_LLM_CHAIN", "groq")
     chain = tuple(p.strip().lower() for p in chain_raw.split(",") if p.strip())
+
+    search_raw = os.getenv("KARA_SEARCH_PROVIDER", "ddgs")
+    search_chain = tuple(p.strip().lower() for p in search_raw.split(",") if p.strip())
+
+    serper_keys_raw = os.getenv("SERPER_API_KEYS", "")
+    serper_keys = tuple(part.strip() for part in serper_keys_raw.split(",") if part.strip())
 
     return Settings(
         database_url=os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./kara.db").strip(),
@@ -125,9 +146,10 @@ def get_settings() -> Settings:
         yada_api_key=os.getenv("YADA_API_KEY", "").strip(),
         scrape_timeout=float(os.getenv("KARA_SCRAPE_TIMEOUT", "100")),
         search_enabled=_truthy("KARA_SEARCH_ENABLED"),
-        search_provider=os.getenv("KARA_SEARCH_PROVIDER", "ddgs").strip().lower(),
+        search_providers=search_chain or ("ddgs",),
         tavily_api_key=os.getenv("TAVILY_API_KEY", "").strip(),
         serper_api_key=os.getenv("SERPER_API_KEY", "").strip(),
+        serper_api_keys=serper_keys,
         brave_api_key=os.getenv("BRAVE_API_KEY", "").strip(),
         trust_proxy=_truthy("KARA_TRUST_PROXY", "0"),
         max_steps=int(os.getenv("KARA_MAX_STEPS", "12")),

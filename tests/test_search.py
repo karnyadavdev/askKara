@@ -1,6 +1,17 @@
 import httpx
+import pytest
 
 from kara.scraper.search import BRAVE_URL, SERPER_URL, TAVILY_URL, search_web
+
+
+@pytest.fixture(autouse=True)
+def _isolated_search_key_pool(tmp_path, monkeypatch):
+    from kara.scraper import search as search_module
+
+    monkeypatch.setenv("KARA_SEARCH_KEY_STATE", str(tmp_path / "search_key_state.json"))
+    search_module._reset_key_pool()
+    yield
+    search_module._reset_key_pool()
 
 
 def _stub_client(payload: dict, status_code: int = 200, url: str = TAVILY_URL):
@@ -304,4 +315,172 @@ async def test_http_error_with_freshness_degrades_and_still_returns(monkeypatch)
     assert len(calls) == 2
     assert "time_range" in calls[0]
     assert "time_range" not in calls[1]
+
+
+async def test_serper_http_failure_falls_back_to_ddgs(monkeypatch):
+    async def fake_ddgs(query, max_results, timelimit=""):
+        return [{"title": "D", "url": "https://d.dev"}]
+
+    monkeypatch.setattr("kara.scraper.search.httpx.AsyncClient", _stub_client({}, status_code=402, url=SERPER_URL))
+    monkeypatch.setattr("kara.scraper.search._ddgs_search", fake_ddgs)
+    outcome = await search_web(
+        "rag",
+        provider=["serper", "ddgs"],
+        api_key={"serper": "k"},
+    )
+    assert outcome["ok"] is True
+    assert outcome["sources"] == [{"title": "D", "url": "https://d.dev"}]
+
+
+async def test_missing_serper_key_falls_back_to_ddgs(monkeypatch):
+    async def fake_ddgs(query, max_results, timelimit=""):
+        return [{"title": "D", "url": "https://d.dev"}]
+
+    monkeypatch.setattr("kara.scraper.search._ddgs_search", fake_ddgs)
+    outcome = await search_web("rag", provider=("serper", "ddgs"), api_key={})
+    assert outcome["ok"] is True
+    assert outcome["sources"] == [{"title": "D", "url": "https://d.dev"}]
+
+
+async def test_empty_serper_results_fall_back_to_ddgs(monkeypatch):
+    async def fake_ddgs(query, max_results, timelimit=""):
+        return [{"title": "D", "url": "https://d.dev"}]
+
+    monkeypatch.setattr("kara.scraper.search.httpx.AsyncClient", _stub_client({"organic": []}, url=SERPER_URL))
+    monkeypatch.setattr("kara.scraper.search._ddgs_search", fake_ddgs)
+    outcome = await search_web("rag", provider="serper,ddgs", api_key={"serper": "k"})
+    assert outcome["ok"] is True
+    assert outcome["sources"] == [{"title": "D", "url": "https://d.dev"}]
+
+
+async def test_all_search_providers_fail_returns_last_error():
+    outcome = await search_web("rag", provider=["tavily", "brave"], api_key={})
+    assert outcome["ok"] is False
+    assert outcome["sources"] == []
+    assert "BRAVE_API_KEY" in outcome["error"]
+
+
+def _keyed_serper_stub(calls, *, balances):
+    class StubResponse:
+        def __init__(self, status_code, payload):
+            self.status_code = status_code
+            self._payload = payload
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                request = httpx.Request("POST", SERPER_URL)
+                raise httpx.HTTPStatusError(
+                    "error",
+                    request=request,
+                    response=httpx.Response(self.status_code, request=request),
+                )
+
+        def json(self):
+            return self._payload
+
+    class StubClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, headers=None, json=None):
+            key = (headers or {}).get("X-API-KEY", "")
+            calls.append(key)
+            if key == "k1" and balances.get(key, 0) == 0:
+                return StubResponse(402, {})
+            return StubResponse(200, {"organic": [{"title": "S", "link": "https://s.dev"}]})
+
+        async def get(self, url, headers=None, params=None):
+            key = (headers or {}).get("X-API-KEY", "")
+            return StubResponse(200, {"balance": balances.get(key, 0)})
+
+    return StubClient
+
+
+async def test_exhausted_serper_key_is_not_retried_on_next_request(monkeypatch):
+    calls: list[str] = []
+    monkeypatch.setattr(
+        "kara.scraper.search.httpx.AsyncClient",
+        _keyed_serper_stub(calls, balances={"k1": 0, "k2": 100}),
+    )
+    keys = {"serper": ["k1", "k2"]}
+
+    first = await search_web("rag", provider="serper", api_key=keys)
+    second = await search_web("rag", provider="serper", api_key=keys)
+
+    assert first["ok"] is True
+    assert second["ok"] is True
+    assert calls == ["k1", "k2", "k2"]
+
+
+async def test_exhausted_serper_keys_fall_back_to_ddgs_without_retry(monkeypatch):
+    calls: list[str] = []
+
+    async def fake_ddgs(query, max_results, timelimit=""):
+        return [{"title": "D", "url": "https://d.dev"}]
+
+    class PostOnly402:
+        def __init__(self, status_code, payload):
+            self.status_code = status_code
+            self._payload = payload
+
+        def raise_for_status(self):
+            request = httpx.Request("POST", SERPER_URL)
+            raise httpx.HTTPStatusError(
+                "error",
+                request=request,
+                response=httpx.Response(self.status_code, request=request),
+            )
+
+        def json(self):
+            return self._payload
+
+    class StubClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, headers=None, json=None):
+            calls.append((headers or {}).get("X-API-KEY", ""))
+            return PostOnly402(402, {})
+
+        async def get(self, url, headers=None, params=None):
+            return PostOnly402(200, {"balance": 0})
+
+    monkeypatch.setattr("kara.scraper.search.httpx.AsyncClient", StubClient)
+    monkeypatch.setattr("kara.scraper.search._ddgs_search", fake_ddgs)
+    keys = {"serper": "only-key"}
+
+    first = await search_web("rag", provider=["serper", "ddgs"], api_key=keys)
+    second = await search_web("rag", provider=["serper", "ddgs"], api_key=keys)
+
+    assert first["sources"] == [{"title": "D", "url": "https://d.dev"}]
+    assert second["sources"] == [{"title": "D", "url": "https://d.dev"}]
+    assert calls == ["only-key"]
+
+
+async def test_serper_key_recovers_when_account_balance_returns(monkeypatch):
+    from kara.scraper.search import _record_key_state
+
+    calls: list[str] = []
+    monkeypatch.setattr(
+        "kara.scraper.search.httpx.AsyncClient",
+        _keyed_serper_stub(calls, balances={"k1": 500, "k2": 100}),
+    )
+    _record_key_state("serper", "k1", "exhausted", delay=-1)
+
+    outcome = await search_web("rag", provider="serper", api_key={"serper": ["k1", "k2"]})
+
+    assert outcome["ok"] is True
+    assert calls == ["k1"]
 

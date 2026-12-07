@@ -41,6 +41,34 @@ def test_llm_ready_accepts_inferx_key():
     assert Settings(llm_chain=("inferx",)).llm_ready is False
 
 
+def test_search_provider_defaults_to_ddgs_chain():
+    settings = Settings()
+    assert settings.search_providers == ("ddgs",)
+    assert settings.search_provider == "ddgs"
+
+
+def test_search_provider_chain_env(monkeypatch):
+    from kara.config import get_settings
+
+    monkeypatch.setenv("KARA_SEARCH_PROVIDER", "serper, ddgs")
+    get_settings.cache_clear()
+    settings = get_settings()
+    assert settings.search_providers == ("serper", "ddgs")
+    assert settings.search_provider == "serper"
+    get_settings.cache_clear()
+
+
+def test_serper_api_keys_env(monkeypatch):
+    from kara.config import get_settings
+
+    monkeypatch.setenv("SERPER_API_KEYS", " key-one , key-two ")
+    get_settings.cache_clear()
+    settings = get_settings()
+    assert settings.serper_api_keys == ("key-one", "key-two")
+    assert settings.search_keys["serper"] == ("key-one", "key-two")
+    get_settings.cache_clear()
+
+
 def test_yada_ready_modes():
     assert Settings(yada_mode="off").yada_ready is False
     assert Settings(yada_mode="http", yada_api_url="http://yada:8000").yada_ready is True
